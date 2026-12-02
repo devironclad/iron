@@ -21,7 +21,7 @@ import "./properties.css";
 
 export default function PropertiesPage() {
   const searchParams = useSearchParams();
-  const source = searchParams.get('source') as 'ironclad' | 'broker' | 'partners' | 'all-partners' | 'sold_out' | null;
+  const source = searchParams.get('source') as 'ironclad' | 'broker' | 'partners' | 'all-partners' | 'demo' | 'sold_out' | null;
   const router = useRouter();
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -297,7 +297,7 @@ export default function PropertiesPage() {
       } else {
         query = query.or('sale_type.is.null,sale_type.neq.sold_out');
 
-        if (source === 'ironclad') {
+        if (source === 'ironclad' || source === 'demo') {
           query = query.or('owner_type.is.null,owner_type.neq.partner');
         } else if (source === 'broker') {
           query = query.eq('owner_type', 'partner');
@@ -544,7 +544,7 @@ export default function PropertiesPage() {
       } else {
         query = query.or('sale_type.is.null,sale_type.neq.sold_out');
 
-        if (source === 'ironclad') {
+        if (source === 'ironclad' || source === 'demo') {
           query = query.or('owner_type.is.null,owner_type.neq.partner');
         } else if (source === 'broker') {
           query = query.eq('owner_type', 'partner');
@@ -679,7 +679,8 @@ export default function PropertiesPage() {
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
 
 
-  const isPartnerView = source === 'partners' || source === 'all-partners';
+  // 'demo' shows the same investor-facing values as Marketing, restricted to Ironclad-owned assets
+  const isPartnerView = source === 'partners' || source === 'all-partners' || source === 'demo';
 
   const pageTitle = source === 'ironclad'
     ? 'Ironclad Properties'
@@ -689,6 +690,8 @@ export default function PropertiesPage() {
     ? 'Partners Properties'
     : source === 'all-partners'
     ? 'Marketing Properties'
+    : source === 'demo'
+    ? 'Demo Properties'
     : source === 'sold_out'
     ? 'Sold Out Properties'
     : 'My Properties';
@@ -699,6 +702,8 @@ export default function PropertiesPage() {
     ? 'Properties managed in partnership.'
     : source === 'all-partners'
     ? 'All properties managed across all partners.'
+    : source === 'demo'
+    ? 'Properties owned by Ironclad Tech.'
     : source === 'sold_out'
     ? 'Properties marked as Sold Out, across all owners.'
     : 'Properties owned and managed by Ironclad Tech';
@@ -865,17 +870,19 @@ export default function PropertiesPage() {
               />
             </div>
 
-            <div className="prop-filter-item">
-              <label>Investor</label>
-              <select
-                className="prop-filter-select"
-                value={selectedInvestor}
-                onChange={(e) => setSelectedInvestor(e.target.value)}
-              >
-                <option value="all">All Investors</option>
-                {lookups.investors.map(i => <option key={i.id} value={i.id}>{i.full_name}</option>)}
-              </select>
-            </div>
+            {source !== 'demo' && (
+              <div className="prop-filter-item">
+                <label>Investor</label>
+                <select
+                  className="prop-filter-select"
+                  value={selectedInvestor}
+                  onChange={(e) => setSelectedInvestor(e.target.value)}
+                >
+                  <option value="all">All Investors</option>
+                  {lookups.investors.map(i => <option key={i.id} value={i.id}>{i.full_name}</option>)}
+                </select>
+              </div>
+            )}
 
             {source === 'ironclad' && (
               <div className="prop-filter-item">

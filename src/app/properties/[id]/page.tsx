@@ -145,8 +145,10 @@ export default function PropertyDetailsPage() {
   // Derive the correct resource key based on where the user came from
   const propertiesResource = isIroncladOpportunity
     ? 'page:properties:ironclad-opportunities'
+    : source === 'demo' ? 'page:properties:demo'
     : source === 'broker' ? 'page:properties:broker' : (source === 'partners' || source === 'all-partners') ? 'page:properties:partners' : 'page:properties:ironclad';
-  const isPartnerView = isIroncladOpportunity || source === 'partners' || source === 'all-partners';
+  const isDemoView = source === 'demo';
+  const isPartnerView = isIroncladOpportunity || isDemoView || source === 'partners' || source === 'all-partners';
   const canEdit = !isIroncladOpportunity && permissions !== null && hasPermission(permissions, propertiesResource, 'edit');
 
   const visibleTabs = useMemo(() => {
@@ -255,16 +257,25 @@ export default function PropertyDetailsPage() {
         return;
       }
 
-      const [propertyResult, partnersResult] = await Promise.all([
-        supabase.from('ls_assets').select(`
+      let propertyQuery = supabase.from('ls_assets').select(`
           *,
           ls_county ( name, state ),
           ls_priority ( name, color ),
           ls_property_type ( name )
-        `).eq('id', id).single(),
+        `).eq('id', id);
+      // Demo never loads investor-owned assets, even via a hand-typed URL
+      if (isDemoView) propertyQuery = propertyQuery.or('owner_type.is.null,owner_type.neq.partner');
+
+      const [propertyResult, partnersResult] = await Promise.all([
+        propertyQuery.single(),
         supabase.from('ls_users_metadata').select('id, full_name').eq('user_type', 'partner').order('full_name')
       ]);
       setPartners(partnersResult.data || []);
+
+      if (isDemoView && !propertyResult.data) {
+        router.replace('/properties?source=demo');
+        return;
+      }
 
       if (propertyResult.data) {
         const formatted = { ...propertyResult.data };
@@ -330,7 +341,7 @@ export default function PropertyDetailsPage() {
     }
 
     if (id) loadData();
-  }, [id, isIroncladOpportunity]);
+  }, [id, isIroncladOpportunity, isDemoView]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
