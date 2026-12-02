@@ -633,6 +633,7 @@ export default function PropertiesPage() {
       if (error) throw error;
 
       const excelData = (data || []).map((item: any) => ({
+        "Acquisition Date": (item.acquisition_date || item.auction_date) ? formatDate(item.acquisition_date || item.auction_date) : "",
         "ID": formatPropId(item.ref_id, item.id),
         "County": item.ls_county?.name || "",
         "Parcel No": item.parcel_number || "",
@@ -643,10 +644,13 @@ export default function PropertiesPage() {
         "Legal Description": item.legal_description || "",
         "Owner": item.owner_type === 'partner' ? (item.owner_partner?.full_name || "") : "Ironclad",
         "Paid Bid": item.paid_bid || 0,
+        "Paid Bid Investor ($)": item.paid_bid_inv || 0,
         "Sale Price": item.sale_price || 0,
         "Appraisal Min ($)": item.appraisal_min || 0,
         "Appraisal Average ($)": item.appraisal_avg || 0,
         "Appraisal Max ($)": item.appraisal_max || 0,
+        "Annual Tax ($)": item.annual_tax || 0,
+        "Total Investment ($)": (isPartnerView ? item.investment_total_inv : item.investment_total) || 0,
         "Tax Deed Link": item.tax_deed || "",
         "Warranty Deed Link": item.warranty_deed || "",
         "Survey Link": item.survey || "",
@@ -658,9 +662,9 @@ export default function PropertiesPage() {
       XLSX.utils.book_append_sheet(workbook, worksheet, "Properties");
 
       const wscols = [
-        {wch: 12},
+        {wch: 16}, {wch: 12},
         {wch: 15}, {wch: 20}, {wch: 40}, {wch: 10}, {wch: 25}, {wch: 30},
-        {wch: 40}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15},
+        {wch: 40}, {wch: 20}, {wch: 15}, {wch: 18}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 18},
         {wch: 40}, {wch: 40}, {wch: 40}, {wch: 40}
       ];
       worksheet['!cols'] = wscols;
