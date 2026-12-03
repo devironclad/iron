@@ -28,8 +28,9 @@ import { getCurrentUserPermissions, hasPermission, Permission } from "@/lib/perm
 import "./access.css";
 
 const RESOURCES = [
-  { id: "page:dashboard", label: "Dashboard: Operational", category: "Pages" },
+  { id: "page:dashboard", label: "Dashboard: Ironclad", category: "Pages" },
   { id: "page:dashboard:financial", label: "Dashboard: Financial", category: "Pages" },
+  { id: "page:dashboard:partners", label: "Dashboard: Partners", category: "Pages" },
   { id: "page:auctions:pre", label: "Research: Pre Auction", category: "Pages" },
   { id: "page:auctions", label: "Research: Auctions", category: "Pages" },
   { id: "page:auctions:rejected", label: "Research: Rejecteds", category: "Pages" },
@@ -77,6 +78,7 @@ const RESOURCES = [
   // Actions
   { id: "action:export_auctions", label: "Action: Export Auctions Data", category: "Actions" },
   { id: "action:export_properties", label: "Action: Export Properties Data", category: "Actions" },
+  { id: "action:export_requests", label: "Action: Export Requests Data", category: "Actions" },
   { id: "action:copy_property", label: "Action: Copy Property Info", category: "Actions" },
   { id: "action:sales_info", label: "Action: Sales Info Popup (Properties)", category: "Actions" },
   { id: "action:copy_auction", label: "Action: Copy Auction Info", category: "Actions" },

@@ -5,8 +5,10 @@ import Link from "next/link";
 import {
   Plus, Search, Loader2, ArrowRight,
   ClipboardList, Calendar, Clock, Trash2, CheckCircle2, AlertTriangle,
-  LayoutGrid, List as ListIcon, Paperclip
+  LayoutGrid, List as ListIcon, Paperclip, Download
 } from "lucide-react";
+import * as XLSX from "xlsx";
+import { formatPropId } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
@@ -117,6 +119,77 @@ export default function RequestsPage() {
   }
 
   const canEdit = userPermissions !== null && hasPermission(userPermissions, 'page:requests', 'edit');
+  const canExport = userPermissions !== null && hasPermission(userPermissions, 'action:export_requests');
+  const [exporting, setExporting] = useState(false);
+
+  // Exports ALL requests (ignores the screen filters). Comments/chat are not included.
+  const handleExportExcel = async () => {
+    if (!canExport || exporting) return;
+    setExporting(true);
+    try {
+      const PAGE = 1000;
+      const rows: any[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("ls_requests")
+          .select(`
+            *,
+            requester:ls_users_metadata!requester_id(full_name, email),
+            assignee:ls_users_metadata!assignee_id(full_name, email),
+            category:ls_request_category(name),
+            priority:ls_request_priority(name),
+            status:ls_request_status(name, is_closed),
+            asset:ls_assets!asset_id(id, ref_id, address, parcel_number, ls_county(name, state))
+          `)
+          .order("id", { ascending: false })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < PAGE) break;
+      }
+
+      const fmt = (v: string | null) => (v ? new Date(v).toLocaleString('en-US') : '');
+      const excelData = rows.map((r: any) => ({
+        "ID": `REQ-${r.id}`,
+        "Title": r.title || "",
+        "Description": r.description || "",
+        "Category": r.category?.name || "",
+        "Priority": r.priority?.name || "",
+        "Status": r.status?.name || "",
+        "Closed": r.status?.is_closed ? "Yes" : "No",
+        "Requester": r.requester?.full_name || "",
+        "Requester Email": r.requester?.email || "",
+        "Assignee": r.assignee?.full_name || "",
+        "Assignee Email": r.assignee?.email || "",
+        "Property": r.asset ? formatPropId(r.asset.ref_id, r.asset.id) : "",
+        "Property Address": r.asset?.address || "",
+        "Parcel No": r.asset?.parcel_number || "",
+        "County": r.asset?.ls_county ? `${r.asset.ls_county.name}${r.asset.ls_county.state ? `, ${r.asset.ls_county.state}` : ''}` : "",
+        "Due Date": fmt(r.due_date),
+        "Overdue": isOverdue(r.due_date, r.status?.is_closed) ? "Yes" : "No",
+        "Created At": fmt(r.created_at),
+        "Updated At": fmt(r.updated_at),
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      worksheet['!cols'] = [
+        {wch: 10}, {wch: 40}, {wch: 60}, {wch: 20}, {wch: 12}, {wch: 20}, {wch: 8},
+        {wch: 22}, {wch: 28}, {wch: 22}, {wch: 28}, {wch: 12}, {wch: 35}, {wch: 20},
+        {wch: 22}, {wch: 20}, {wch: 8}, {wch: 20}, {wch: 20},
+      ];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Requests");
+      XLSX.writeFile(workbook, `requests_export_${new Date().toISOString().split('T')[0]}.xlsx`);
+
+      setToastMsg({ title: "Export Complete", desc: `${excelData.length} requests exported to Excel.` });
+      setTimeout(() => setToastMsg(null), 3000);
+    } catch (err: any) {
+      console.error("Export Error:", err);
+      alert("Error exporting to Excel: " + err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleDelete = (req: RequestRow) => {
     if (!canEdit) { alert("You don't have permission to delete requests."); return; }
@@ -224,6 +297,12 @@ export default function RequestsPage() {
             <p className="page-subtitle">Manage tickets, tasks, and cross-department approvals.</p>
           </div>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
+            {canExport && (
+              <button onClick={handleExportExcel} className="btn-secondary" disabled={exporting}>
+                {exporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                Export
+              </button>
+            )}
             {canEdit && (
               <Link href="/requests/new" className="primary-btn" style={{ textDecoration: 'none' }}>
                 <Plus className="w-5 h-5" />
